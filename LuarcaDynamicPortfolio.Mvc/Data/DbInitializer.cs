@@ -1,26 +1,69 @@
 using System;
-using System.Linq;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using LuarcaDynamicPortfolio.Mvc.Models.Entities;
+using LuarcaDynamicPortfolio.Mvc.Services.Interfaces;
 
 namespace LuarcaDynamicPortfolio.Mvc.Data
 {
     public static class DbInitializer
     {
-        public static async Task InitializeAsync(PersonalWebsiteDbContext context)
+        public static async Task InitializeAsync(PersonalWebsiteDbContext context, IPasswordHasherService? passwordHasher = null)
         {
-            // Ensure tables for rubric requirements exist
+            // Auto-create database & schema when running on a fresh machine (no-op if tables already exist)
+            await context.Database.EnsureCreatedAsync();
+
+            // Ensure tables for rubric requirements exist even when upgrading an older existing database
             await CreateRubricTablesIfNotExistAsync(context);
 
-            // 1. Roles
+            // 1. Roles (do not specify explicit identity values)
             if (!await context.Roles.AnyAsync())
             {
                 context.Roles.AddRange(
-                    new Role { RoleId = 1, RoleName = "Admin" },
-                    new Role { RoleId = 2, RoleName = "User" }
+                    new Role { RoleName = "Admin" },
+                    new Role { RoleName = "User" }
                 );
                 await context.SaveChangesAsync();
+            }
+
+            // 1b. Seed default demo accounts only on a completely empty Users table (fresh setup)
+            if (passwordHasher != null && !await context.Users.AnyAsync())
+            {
+                var adminRole = await context.Roles.AsNoTracking().FirstOrDefaultAsync(r => r.RoleName == "Admin");
+                var userRole = await context.Roles.AsNoTracking().FirstOrDefaultAsync(r => r.RoleName == "User");
+
+                if (adminRole != null && userRole != null)
+                {
+                    passwordHasher.CreatePasswordHash("Admin123!", out string adminHash, out string adminSalt);
+                    passwordHasher.CreatePasswordHash("User123!", out string userHash, out string userSalt);
+
+                    context.Users.AddRange(
+                        new User
+                        {
+                            Username = "admin",
+                            Email = "admin@example.com",
+                            FullName = "Site Administrator",
+                            PasswordHash = adminHash,
+                            PasswordSalt = adminSalt,
+                            RoleId = adminRole.RoleId,
+                            IsActive = true,
+                            DateCreated = DateTime.Now
+                        },
+                        new User
+                        {
+                            Username = "user",
+                            Email = "user@example.com",
+                            FullName = "Demo User",
+                            PasswordHash = userHash,
+                            PasswordSalt = userSalt,
+                            RoleId = userRole.RoleId,
+                            IsActive = true,
+                            DateCreated = DateTime.Now
+                        }
+                    );
+                    await context.SaveChangesAsync();
+                }
             }
 
             // Lazy-load existing PersonalDetails only when seeding OwnerInfo or ContactInfo
@@ -72,9 +115,9 @@ namespace LuarcaDynamicPortfolio.Mvc.Data
                 var p = await GetPersonalAsync();
                 context.ContactInfo.Add(new ContactInfo
                 {
-                    Address = p?.Address ?? "Cavite, Philippines",
-                    ContactNumber = p?.ContactNumber ?? "+63 912 345 6789",
-                    Email = p?.Email ?? "karl.luarca@example.com",
+                    Address = p?.Address ?? "Quezon City, Metro Manila, Philippines",
+                    ContactNumber = p?.ContactNumber ?? "09196599632",
+                    Email = p?.Email ?? "luarca.karl.ivan.biason@gmail.com",
                     OfficeHours = "Monday - Friday: 9:00 AM - 6:00 PM",
                     SocialLinks = "GitHub: github.com/luarca | LinkedIn: linkedin.com/in/karl-luarca",
                     LastModifiedDate = DateTime.Now
@@ -85,8 +128,17 @@ namespace LuarcaDynamicPortfolio.Mvc.Data
             // 5. Products and Services (Requirement: Product and Services)
             if (!await context.ProductServices.AnyAsync())
             {
-                var existingProjects = await context.Projects.AsNoTracking().ToListAsync();
-                if (existingProjects.Any())
+                List<Project> existingProjects = new List<Project>();
+                try
+                {
+                    existingProjects = await context.Projects.AsNoTracking().ToListAsync();
+                }
+                catch
+                {
+                    // Legacy schema may differ; fall back safely to default items
+                }
+
+                if (existingProjects.Count > 0)
                 {
                     int order = 1;
                     foreach (var proj in existingProjects)
@@ -143,6 +195,29 @@ namespace LuarcaDynamicPortfolio.Mvc.Data
                         }
                     );
                 }
+                await context.SaveChangesAsync();
+            }
+
+            // 6. Education & Skills (for Owner Info portfolio display on fresh setups)
+            if (!await context.Education.AnyAsync())
+            {
+                context.Education.AddRange(
+                    new Education { Level = "College", SchoolName = "Current University", Course = "Bachelor of Science in Information Technology", YearFrom = 2024, YearTo = "Present", DisplayOrder = 1, IsActive = true },
+                    new Education { Level = "College", SchoolName = "Urdaneta City University", Course = "Bachelor of Science in Information Technology", YearFrom = 2022, YearTo = "2023", DisplayOrder = 2, IsActive = true },
+                    new Education { Level = "Senior High School", SchoolName = "Arellano University Juan Sumulong Campus", YearFrom = 2020, YearTo = "2022", DisplayOrder = 3, IsActive = true }
+                );
+                await context.SaveChangesAsync();
+            }
+
+            if (!await context.Skills.AnyAsync())
+            {
+                context.Skills.AddRange(
+                    new Skill { SkillName = "ASP.NET Core MVC", DisplayOrder = 1, IsActive = true },
+                    new Skill { SkillName = "C# & Entity Framework", DisplayOrder = 2, IsActive = true },
+                    new Skill { SkillName = "MS SQL Server", DisplayOrder = 3, IsActive = true },
+                    new Skill { SkillName = "HTML, CSS & Bootstrap", DisplayOrder = 4, IsActive = true },
+                    new Skill { SkillName = "Troubleshooting & Support", DisplayOrder = 5, IsActive = true }
+                );
                 await context.SaveChangesAsync();
             }
         }

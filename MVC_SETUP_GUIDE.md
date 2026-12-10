@@ -7,6 +7,13 @@ This web application is built with **ASP.NET Core MVC (.NET 8.0)**, **Entity Fra
 
 ## 1. Quick Start
 
+### One-Click Launch (Recommended for Presentations)
+1. Double-click **`run.bat`** in the project root folder.
+2. It automatically finds/starts SQL Server, creates and seeds `PersonalWebsiteDB` if missing, builds the app, and opens your browser.
+3. On a brand-new machine, default demo accounts are created automatically (`admin` / `Admin123!` and `user` / `User123!`).
+
+See [HOW_TO_RUN.md](HOW_TO_RUN.md) for presentation machine tips.
+
 ### Running in Visual Studio 2022
 1. Open **`LuarcaDynamicPortfolio.sln`** in Visual Studio 2022.
 2. Check your database connection string in `LuarcaDynamicPortfolio.Mvc/appsettings.json`:

@@ -90,7 +90,8 @@ using (var scope = app.Services.CreateScope())
     try
     {
         var db = services.GetRequiredService<PersonalWebsiteDbContext>();
-        await DbInitializer.InitializeAsync(db);
+        var passwordHasher = services.GetRequiredService<IPasswordHasherService>();
+        await DbInitializer.InitializeAsync(db, passwordHasher);
     }
     catch (Exception ex)
     {
