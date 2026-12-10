@@ -23,8 +23,18 @@ namespace LuarcaDynamicPortfolio.Mvc.Data
                 await context.SaveChangesAsync();
             }
 
-            // Read existing PersonalDetails if available
-            var personal = await context.PersonalDetails.FirstOrDefaultAsync();
+            // Lazy-load existing PersonalDetails only when seeding OwnerInfo or ContactInfo
+            PersonalDetail? personal = null;
+            bool loadedPersonal = false;
+            async Task<PersonalDetail?> GetPersonalAsync()
+            {
+                if (!loadedPersonal)
+                {
+                    personal = await context.PersonalDetails.AsNoTracking().FirstOrDefaultAsync();
+                    loadedPersonal = true;
+                }
+                return personal;
+            }
 
             // 2. Company Info (Requirement: About the Business/Company)
             if (!await context.CompanyInfo.AnyAsync())
@@ -44,12 +54,13 @@ namespace LuarcaDynamicPortfolio.Mvc.Data
             // 3. Owner's Info (Requirement: Owner's Information)
             if (!await context.OwnerInfo.AnyAsync())
             {
+                var p = await GetPersonalAsync();
                 context.OwnerInfo.Add(new OwnerInfo
                 {
-                    FullName = personal?.FullName ?? "Karl Ivan B. Luarca",
+                    FullName = p?.FullName ?? "Karl Ivan B. Luarca",
                     TitleRole = "Full-Stack Web Developer",
-                    Bio = personal?.Bio ?? "A dedicated web developer with experience building applications using C#, ASP.NET Core MVC, and SQL Server.",
-                    ProfileImagePath = personal?.ProfileImagePath ?? "/images/avatar.png",
+                    Bio = p?.Bio ?? "A dedicated web developer with experience building applications using C#, ASP.NET Core MVC, and SQL Server.",
+                    ProfileImagePath = p?.ProfileImagePath ?? "/images/avatar.png",
                     LastModifiedDate = DateTime.Now
                 });
                 await context.SaveChangesAsync();
@@ -58,11 +69,12 @@ namespace LuarcaDynamicPortfolio.Mvc.Data
             // 4. Contact Info (Requirement: Contact Information)
             if (!await context.ContactInfo.AnyAsync())
             {
+                var p = await GetPersonalAsync();
                 context.ContactInfo.Add(new ContactInfo
                 {
-                    Address = personal?.Address ?? "Cavite, Philippines",
-                    ContactNumber = personal?.ContactNumber ?? "+63 912 345 6789",
-                    Email = personal?.Email ?? "karl.luarca@example.com",
+                    Address = p?.Address ?? "Cavite, Philippines",
+                    ContactNumber = p?.ContactNumber ?? "+63 912 345 6789",
+                    Email = p?.Email ?? "karl.luarca@example.com",
                     OfficeHours = "Monday - Friday: 9:00 AM - 6:00 PM",
                     SocialLinks = "GitHub: github.com/luarca | LinkedIn: linkedin.com/in/karl-luarca",
                     LastModifiedDate = DateTime.Now
@@ -73,7 +85,7 @@ namespace LuarcaDynamicPortfolio.Mvc.Data
             // 5. Products and Services (Requirement: Product and Services)
             if (!await context.ProductServices.AnyAsync())
             {
-                var existingProjects = await context.Projects.ToListAsync();
+                var existingProjects = await context.Projects.AsNoTracking().ToListAsync();
                 if (existingProjects.Any())
                 {
                     int order = 1;

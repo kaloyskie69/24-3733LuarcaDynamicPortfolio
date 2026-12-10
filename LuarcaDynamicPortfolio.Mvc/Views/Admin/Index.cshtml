@@ -91,28 +91,38 @@
                                         </span>
                                     </td>
                                     <td class="text-end">
-                                        <div class="d-inline-flex gap-2">
-                                            <!-- Toggle Status -->
-                                            <form asp-controller="Admin" asp-action="ToggleUserStatus" method="post" class="d-inline">
-                                                @Html.AntiForgeryToken()
-                                                <input type="hidden" name="userId" value="@u.UserId" />
-                                                <input type="hidden" name="isActive" value="@(u.IsActive ? "false" : "true")" />
-                                                <button type="submit" class="btn btn-sm @(u.IsActive ? "btn-secondary" : "btn-primary")">
-                                                    @(u.IsActive ? "Deactivate" : "Activate")
-                                                </button>
-                                            </form>
+                                        @{
+                                            var isSelf = u.UserId.ToString() == User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+                                        }
+                                        @if (isSelf)
+                                        {
+                                            <span class="badge bg-info">Current Session</span>
+                                        }
+                                        else
+                                        {
+                                            <div class="d-inline-flex gap-2">
+                                                <!-- Toggle Status -->
+                                                <form asp-controller="Admin" asp-action="ToggleUserStatus" method="post" class="d-inline">
+                                                    @Html.AntiForgeryToken()
+                                                    <input type="hidden" name="userId" value="@u.UserId" />
+                                                    <input type="hidden" name="isActive" value="@(u.IsActive ? "false" : "true")" />
+                                                    <button type="submit" class="btn btn-sm @(u.IsActive ? "btn-secondary" : "btn-primary")">
+                                                        @(u.IsActive ? "Deactivate" : "Activate")
+                                                    </button>
+                                                </form>
 
-                                            <!-- Remove User -->
-                                            <form asp-controller="Admin" asp-action="DeleteUser" method="post" class="d-inline">
-                                                @Html.AntiForgeryToken()
-                                                <input type="hidden" name="userId" value="@u.UserId" />
-                                                <button type="submit" class="btn btn-sm btn-danger"
-                                                        data-username="@u.Username"
-                                                        onclick="return confirm('Are you sure you want to delete user ' + this.getAttribute('data-username') + '?');">
-                                                    Delete
-                                                </button>
-                                            </form>
-                                        </div>
+                                                <!-- Remove User -->
+                                                <form asp-controller="Admin" asp-action="DeleteUser" method="post" class="d-inline">
+                                                    @Html.AntiForgeryToken()
+                                                    <input type="hidden" name="userId" value="@u.UserId" />
+                                                    <button type="submit" class="btn btn-sm btn-danger"
+                                                            data-username="@u.Username"
+                                                            onclick="return confirm('Are you sure you want to delete user ' + this.getAttribute('data-username') + '?');">
+                                                        Delete
+                                                    </button>
+                                                </form>
+                                            </div>
+                                        }
                                     </td>
                                 </tr>
                             }
@@ -246,7 +256,7 @@
                             <div class="row g-3 mb-3">
                                 <div class="col-md-6">
                                     <label class="form-label">Company Name</label>
-                                    <input type="text" name="CompanyName" class="form-control" value="@Model.Company.CompanyName" maxlength="150" required />
+                                    <input type="text" name="CompanyName" class="form-control" value="@Model.Company.CompanyName" minlength="2" maxlength="150" required />
                                 </div>
                                 <div class="col-md-6">
                                     <label class="form-label">Tagline</label>
@@ -288,43 +298,53 @@
                 <div id="collapseProducts" class="accordion-collapse collapse @(activeTab == "content-products" ? "show" : "")">
                     <div class="accordion-body">
                         
-                        <!-- Add New Item Form -->
-                        <div class="p-4 border border-dark bg-white mb-4">
-                            <span class="overline overline-accent">ADD PRODUCT OR SERVICE</span>
-                            <form asp-controller="Admin" asp-action="UpsertProductService" method="post">
+                        <!-- Add / Edit Item Form -->
+                        <div class="p-4 border border-dark bg-white mb-4" id="psFormBox">
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <span class="overline overline-accent mb-0" id="psFormTitle">ADD PRODUCT OR SERVICE</span>
+                                <button type="button" id="psCancelBtn" class="btn btn-sm btn-secondary d-none" onclick="resetProductServiceForm()">
+                                    Cancel Edit
+                                </button>
+                            </div>
+                            <form asp-controller="Admin" asp-action="UpsertProductService" method="post" id="psForm">
                                 @Html.AntiForgeryToken()
-                                <input type="hidden" name="ProductServiceId" value="0" />
+                                <input type="hidden" name="ProductServiceId" id="psId" value="0" />
+                                <input type="hidden" name="IsActive" id="psIsActive" value="true" />
 
                                 <div class="row g-3 mb-3">
                                     <div class="col-md-5">
-                                        <label class="form-label">Title / Name</label>
-                                        <input type="text" name="Title" class="form-control" placeholder="e.g. Web Development" maxlength="150" required />
+                                        <label class="form-label" for="psTitle">Title / Name</label>
+                                        <input type="text" name="Title" id="psTitle" class="form-control" placeholder="e.g. Web Development" minlength="2" maxlength="150" required />
                                     </div>
                                     <div class="col-md-3">
-                                        <label class="form-label">Category</label>
-                                        <select name="Category" class="form-select">
+                                        <label class="form-label" for="psCategory">Category</label>
+                                        <select name="Category" id="psCategory" class="form-select">
                                             <option value="Service">Service</option>
                                             <option value="Product">Product</option>
                                             <option value="Project">Project</option>
                                         </select>
                                     </div>
                                     <div class="col-md-4">
-                                        <label class="form-label">Tags (Comma Separated)</label>
-                                        <input type="text" name="Tags" class="form-control" placeholder="e.g. C#, ASP.NET, SQL" maxlength="300" />
+                                        <label class="form-label" for="psTags">Tags (Comma Separated)</label>
+                                        <input type="text" name="Tags" id="psTags" class="form-control" placeholder="e.g. C#, ASP.NET, SQL" maxlength="300" />
                                     </div>
                                 </div>
 
                                 <div class="row g-3 mb-3">
-                                    <div class="col-md-8">
-                                        <label class="form-label">Description</label>
-                                        <input type="text" name="Description" class="form-control" placeholder="Brief description..." maxlength="500" required />
+                                    <div class="col-md-6">
+                                        <label class="form-label" for="psDescription">Description</label>
+                                        <input type="text" name="Description" id="psDescription" class="form-control" placeholder="Brief description..." minlength="3" maxlength="500" required />
                                     </div>
-                                    <div class="col-md-2">
-                                        <label class="form-label">Display Order</label>
-                                        <input type="number" name="DisplayOrder" class="form-control" value="1" min="0" max="9999" />
+                                    <div class="col-md-3">
+                                        <label class="form-label" for="psActionUrl">Link URL (Optional)</label>
+                                        <input type="url" name="ActionUrl" id="psActionUrl" class="form-control" placeholder="https://example.com" maxlength="300" pattern="https?://.*" title="Must start with http:// or https://" />
+                                    </div>
+                                    <div class="col-md-1">
+                                        <label class="form-label" for="psDisplayOrder">Order</label>
+                                        <input type="number" name="DisplayOrder" id="psDisplayOrder" class="form-control" value="1" min="0" max="9999" required />
                                     </div>
                                     <div class="col-md-2 d-flex align-items-end">
-                                        <button type="submit" class="btn btn-primary w-100">
+                                        <button type="submit" id="psSubmitBtn" class="btn btn-primary w-100">
                                             Add Item
                                         </button>
                                     </div>
@@ -351,31 +371,62 @@
                                     {
                                         @foreach (var item in Model.ProductsServices)
                                         {
+                                            var badgeClass = item.Category switch
+                                            {
+                                                "Product" => "bg-warning",
+                                                "Project" => "bg-secondary",
+                                                _ => "bg-primary"
+                                            };
                                             <tr>
                                                 <td class="caption-text">#@item.DisplayOrder</td>
                                                 <td>
-                                                    <span class="badge @(item.Category == "Product" ? "bg-warning" : "bg-primary")">
+                                                    <span class="badge @badgeClass">
                                                         @item.Category
                                                     </span>
                                                 </td>
                                                 <td class="fw-bold">@item.Title</td>
                                                 <td class="body-small">@item.Description</td>
-                                                <td><span class="caption-text">@(item.Tags ?? "—")</span></td>
+                                                <td><span class="caption-text">@(string.IsNullOrWhiteSpace(item.Tags) ? "—" : item.Tags)</span></td>
                                                 <td>
                                                     <span class="badge @(item.IsActive ? "bg-success" : "bg-danger")">
                                                         @(item.IsActive ? "Active" : "Inactive")
                                                     </span>
                                                 </td>
                                                 <td class="text-end">
-                                                    <form asp-controller="Admin" asp-action="DeleteProductService" method="post" class="d-inline">
-                                                        @Html.AntiForgeryToken()
-                                                        <input type="hidden" name="id" value="@item.ProductServiceId" />
-                                                        <button type="submit" class="btn btn-sm btn-danger"
+                                                    <div class="d-inline-flex gap-2">
+                                                        <button type="button"
+                                                                class="btn btn-sm btn-secondary"
+                                                                data-id="@item.ProductServiceId"
                                                                 data-title="@item.Title"
-                                                                onclick="return confirm('Remove ' + this.getAttribute('data-title') + '?');">
-                                                            Delete
+                                                                data-category="@item.Category"
+                                                                data-tags="@(item.Tags ?? string.Empty)"
+                                                                data-description="@item.Description"
+                                                                data-actionurl="@(item.ActionUrl ?? string.Empty)"
+                                                                data-order="@item.DisplayOrder"
+                                                                data-active="@(item.IsActive ? "true" : "false")"
+                                                                onclick="editProductService(this)">
+                                                            Edit
                                                         </button>
-                                                    </form>
+
+                                                        <form asp-controller="Admin" asp-action="ToggleProductServiceStatus" method="post" class="d-inline">
+                                                            @Html.AntiForgeryToken()
+                                                            <input type="hidden" name="id" value="@item.ProductServiceId" />
+                                                            <input type="hidden" name="isActive" value="@(item.IsActive ? "false" : "true")" />
+                                                            <button type="submit" class="btn btn-sm @(item.IsActive ? "btn-secondary" : "btn-primary")">
+                                                                @(item.IsActive ? "Hide" : "Show")
+                                                            </button>
+                                                        </form>
+
+                                                        <form asp-controller="Admin" asp-action="DeleteProductService" method="post" class="d-inline">
+                                                            @Html.AntiForgeryToken()
+                                                            <input type="hidden" name="id" value="@item.ProductServiceId" />
+                                                            <button type="submit" class="btn btn-sm btn-danger"
+                                                                    data-title="@item.Title"
+                                                                    onclick="return confirm('Permanently delete ' + this.getAttribute('data-title') + '?');">
+                                                                Delete
+                                                            </button>
+                                                        </form>
+                                                    </div>
                                                 </td>
                                             </tr>
                                         }
@@ -413,7 +464,7 @@
                                 </div>
                                 <div class="col-md-6">
                                     <label class="form-label">Phone Number</label>
-                                    <input type="text" name="ContactNumber" class="form-control" value="@Model.Contact.ContactNumber" maxlength="50" />
+                                    <input type="text" name="ContactNumber" class="form-control" value="@Model.Contact.ContactNumber" maxlength="50" pattern="[0-9+\-\s()]{7,30}" title="Enter 7 to 30 digits/symbols (+, -, spaces, parentheses)." />
                                 </div>
                             </div>
 
@@ -457,7 +508,7 @@
                             <div class="row g-3 mb-3">
                                 <div class="col-md-6">
                                     <label class="form-label">Full Name</label>
-                                    <input type="text" name="FullName" class="form-control" value="@Model.Owner.FullName" maxlength="150" required />
+                                    <input type="text" name="FullName" class="form-control" value="@Model.Owner.FullName" minlength="2" maxlength="150" required />
                                 </div>
                                 <div class="col-md-6">
                                     <label class="form-label">Title / Role</label>
@@ -472,7 +523,7 @@
 
                             <div class="mb-4">
                                 <label class="form-label">Profile Image Path</label>
-                                <input type="text" name="ProfileImagePath" class="form-control" value="@Model.Owner.ProfileImagePath" maxlength="300" />
+                                <input type="text" name="ProfileImagePath" class="form-control" value="@Model.Owner.ProfileImagePath" maxlength="300" pattern="(/[^\s/][^\s]*|https?://[^\s]+)" title="Must start with '/' or 'http(s)://'" />
                             </div>
 
                             <button type="submit" class="btn btn-primary">

@@ -30,6 +30,11 @@ namespace LuarcaDynamicPortfolio.Mvc.Controllers
                 return RedirectToAction("Index", "Home");
             }
 
+            if (!string.IsNullOrEmpty(returnUrl) && (!Url.IsLocalUrl(returnUrl) || returnUrl.StartsWith("//") || returnUrl.StartsWith("/\\")))
+            {
+                returnUrl = null;
+            }
+
             ViewData["ReturnUrl"] = returnUrl;
             return View(new LoginViewModel { ReturnUrl = returnUrl });
         }

@@ -11,9 +11,11 @@ namespace LuarcaDynamicPortfolio.Mvc.Models.Entities
         public string? Address { get; set; }
 
         [StringLength(50, ErrorMessage = "Contact Number cannot exceed 50 characters.")]
+        [RegularExpression(@"^[0-9+\-\s()]{7,30}$", ErrorMessage = "Contact Number must be 7-30 characters and contain only digits, spaces, +, -, or parentheses.")]
         public string? ContactNumber { get; set; }
 
         [EmailAddress(ErrorMessage = "Please enter a valid email address.")]
+        [RegularExpression(@"^[^@\s]+@[^@\s]+\.[^@\s]{2,}$", ErrorMessage = "Please enter a valid email address with a domain (e.g. name@example.com).")]
         [StringLength(150, ErrorMessage = "Email cannot exceed 150 characters.")]
         public string? Email { get; set; }
 

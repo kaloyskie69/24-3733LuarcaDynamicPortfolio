@@ -24,7 +24,7 @@ namespace LuarcaDynamicPortfolio.Mvc.Controllers
         private int GetCurrentAdminId()
         {
             var idStr = User.FindFirstValue(ClaimTypes.NameIdentifier);
-            return int.TryParse(idStr, out var id) ? id : 1;
+            return int.TryParse(idStr, out var id) ? id : 0;
         }
 
         [HttpGet]
@@ -67,23 +67,17 @@ namespace LuarcaDynamicPortfolio.Mvc.Controllers
         public async Task<IActionResult> ToggleUserStatus(int userId, bool isActive)
         {
             var adminId = GetCurrentAdminId();
-
-            // Safety: Admin cannot deactivate their own account
-            if (userId == adminId && !isActive)
-            {
-                TempData["ErrorMessage"] = "You cannot deactivate your own administrator account.";
-                return RedirectToAction("Index", new { activeTab = "users" });
-            }
+            if (adminId <= 0) return Challenge();
 
             var ip = HttpContext.Connection.RemoteIpAddress?.ToString();
-            var success = await _userService.SetUserActiveStatusAsync(userId, isActive, adminId, ip);
+            var (success, error) = await _userService.SetUserActiveStatusAsync(userId, isActive, adminId, ip);
             if (success)
             {
                 TempData["SuccessMessage"] = $"User status has been updated to {(isActive ? "Active" : "Inactive")}.";
             }
             else
             {
-                TempData["ErrorMessage"] = "Could not update user status.";
+                TempData["ErrorMessage"] = error ?? "Could not update user status.";
             }
 
             return RedirectToAction("Index", new { activeTab = "users" });
@@ -94,22 +88,17 @@ namespace LuarcaDynamicPortfolio.Mvc.Controllers
         public async Task<IActionResult> DeleteUser(int userId)
         {
             var adminId = GetCurrentAdminId();
-
-            if (userId == adminId)
-            {
-                TempData["ErrorMessage"] = "You cannot delete your own administrator account.";
-                return RedirectToAction("Index", new { activeTab = "users" });
-            }
+            if (adminId <= 0) return Challenge();
 
             var ip = HttpContext.Connection.RemoteIpAddress?.ToString();
-            var success = await _userService.DeleteUserAsync(userId, adminId, ip);
+            var (success, error) = await _userService.DeleteUserAsync(userId, adminId, ip);
             if (success)
             {
                 TempData["SuccessMessage"] = "User account has been successfully deleted.";
             }
             else
             {
-                TempData["ErrorMessage"] = "Could not delete user account.";
+                TempData["ErrorMessage"] = error ?? "Could not delete user account.";
             }
 
             return RedirectToAction("Index", new { activeTab = "users" });
@@ -117,23 +106,36 @@ namespace LuarcaDynamicPortfolio.Mvc.Controllers
 
         // ==================== WEBSITE CONTENT MANAGEMENT (4 Rubric Sections) ====================
 
+        private string GetModelValidationError(string fallback)
+        {
+            var errors = ModelState.Values
+                .SelectMany(v => v.Errors)
+                .Select(e => e.ErrorMessage)
+                .Where(m => !string.IsNullOrWhiteSpace(m))
+                .Distinct();
+            var joined = string.Join(" ", errors);
+            return string.IsNullOrWhiteSpace(joined) ? fallback : joined;
+        }
+
         // Section A: About the Business / Company
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> UpdateCompany(CompanyInfo model)
         {
+            var adminId = GetCurrentAdminId();
+            if (adminId <= 0) return Challenge();
+
             if (!ModelState.IsValid)
             {
-                var error = ModelState.Values.SelectMany(v => v.Errors).FirstOrDefault()?.ErrorMessage;
-                TempData["ErrorMessage"] = error ?? "Please correct the errors in the Company form.";
+                TempData["ErrorMessage"] = GetModelValidationError("Please correct the errors in the Company form.");
                 return RedirectToAction("Index", new { activeTab = "content-company" });
             }
 
-            var adminId = GetCurrentAdminId();
             var ip = HttpContext.Connection.RemoteIpAddress?.ToString();
-
-            await _contentService.UpdateCompanyInfoAsync(model, adminId, ip);
-            TempData["SuccessMessage"] = "Company information updated successfully!";
+            var saved = await _contentService.UpdateCompanyInfoAsync(model, adminId, ip);
+            TempData[saved ? "SuccessMessage" : "ErrorMessage"] = saved
+                ? "Company information updated successfully!"
+                : "Could not save company information.";
 
             return RedirectToAction("Index", new { activeTab = "content-company" });
         }
@@ -143,18 +145,41 @@ namespace LuarcaDynamicPortfolio.Mvc.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> UpsertProductService(ProductService model)
         {
+            var adminId = GetCurrentAdminId();
+            if (adminId <= 0) return Challenge();
+
             if (!ModelState.IsValid)
             {
-                var error = ModelState.Values.SelectMany(v => v.Errors).FirstOrDefault()?.ErrorMessage;
-                TempData["ErrorMessage"] = error ?? "Please correct the errors in the Product/Service form.";
+                TempData["ErrorMessage"] = GetModelValidationError("Please correct the errors in the Product/Service form.");
                 return RedirectToAction("Index", new { activeTab = "content-products" });
             }
 
-            var adminId = GetCurrentAdminId();
             var ip = HttpContext.Connection.RemoteIpAddress?.ToString();
+            var saved = await _contentService.UpsertProductServiceAsync(model, adminId, ip);
+            TempData[saved ? "SuccessMessage" : "ErrorMessage"] = saved
+                ? "Product/Service saved successfully!"
+                : "Product/Service item could not be saved or was not found.";
 
-            await _contentService.UpsertProductServiceAsync(model, adminId, ip);
-            TempData["SuccessMessage"] = "Product/Service saved successfully!";
+            return RedirectToAction("Index", new { activeTab = "content-products" });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> ToggleProductServiceStatus(int id, bool isActive)
+        {
+            var adminId = GetCurrentAdminId();
+            if (adminId <= 0) return Challenge();
+
+            var ip = HttpContext.Connection.RemoteIpAddress?.ToString();
+            var updated = await _contentService.ToggleProductServiceStatusAsync(id, isActive, adminId, ip);
+            if (updated)
+            {
+                TempData["SuccessMessage"] = $"Item status changed to {(isActive ? "Active" : "Inactive")}.";
+            }
+            else
+            {
+                TempData["ErrorMessage"] = "Product/Service item was not found.";
+            }
 
             return RedirectToAction("Index", new { activeTab = "content-products" });
         }
@@ -164,10 +189,18 @@ namespace LuarcaDynamicPortfolio.Mvc.Controllers
         public async Task<IActionResult> DeleteProductService(int id)
         {
             var adminId = GetCurrentAdminId();
-            var ip = HttpContext.Connection.RemoteIpAddress?.ToString();
+            if (adminId <= 0) return Challenge();
 
-            await _contentService.DeleteProductServiceAsync(id, adminId, ip);
-            TempData["SuccessMessage"] = "Product/Service deleted successfully!";
+            var ip = HttpContext.Connection.RemoteIpAddress?.ToString();
+            var deleted = await _contentService.DeleteProductServiceAsync(id, adminId, ip);
+            if (deleted)
+            {
+                TempData["SuccessMessage"] = "Product/Service permanently deleted!";
+            }
+            else
+            {
+                TempData["ErrorMessage"] = "Product/Service item was not found.";
+            }
 
             return RedirectToAction("Index", new { activeTab = "content-products" });
         }
@@ -177,16 +210,16 @@ namespace LuarcaDynamicPortfolio.Mvc.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> UpdateContact(ContactInfo model)
         {
+            var adminId = GetCurrentAdminId();
+            if (adminId <= 0) return Challenge();
+
             if (!ModelState.IsValid)
             {
-                var error = ModelState.Values.SelectMany(v => v.Errors).FirstOrDefault()?.ErrorMessage;
-                TempData["ErrorMessage"] = error ?? "Please correct the errors in the Contact form.";
+                TempData["ErrorMessage"] = GetModelValidationError("Please correct the errors in the Contact form.");
                 return RedirectToAction("Index", new { activeTab = "content-contact" });
             }
 
-            var adminId = GetCurrentAdminId();
             var ip = HttpContext.Connection.RemoteIpAddress?.ToString();
-
             await _contentService.UpdateContactInfoAsync(model, adminId, ip);
             TempData["SuccessMessage"] = "Contact Information updated successfully!";
 
@@ -198,18 +231,20 @@ namespace LuarcaDynamicPortfolio.Mvc.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> UpdateOwner(OwnerInfo model)
         {
+            var adminId = GetCurrentAdminId();
+            if (adminId <= 0) return Challenge();
+
             if (!ModelState.IsValid)
             {
-                var error = ModelState.Values.SelectMany(v => v.Errors).FirstOrDefault()?.ErrorMessage;
-                TempData["ErrorMessage"] = error ?? "Please correct the errors in the Owner form.";
+                TempData["ErrorMessage"] = GetModelValidationError("Please correct the errors in the Owner form.");
                 return RedirectToAction("Index", new { activeTab = "content-owner" });
             }
 
-            var adminId = GetCurrentAdminId();
             var ip = HttpContext.Connection.RemoteIpAddress?.ToString();
-
-            await _contentService.UpdateOwnerInfoAsync(model, adminId, ip);
-            TempData["SuccessMessage"] = "Owner's Information updated successfully!";
+            var saved = await _contentService.UpdateOwnerInfoAsync(model, adminId, ip);
+            TempData[saved ? "SuccessMessage" : "ErrorMessage"] = saved
+                ? "Owner's Information updated successfully!"
+                : "Could not save owner information.";
 
             return RedirectToAction("Index", new { activeTab = "content-owner" });
         }

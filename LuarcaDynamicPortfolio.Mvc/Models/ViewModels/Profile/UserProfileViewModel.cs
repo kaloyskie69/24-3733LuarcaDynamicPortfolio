@@ -11,12 +11,14 @@ namespace LuarcaDynamicPortfolio.Mvc.Models.ViewModels.Profile
         public string Username { get; set; } = string.Empty;
 
         [Required(ErrorMessage = "Full Name is required.")]
-        [StringLength(150, ErrorMessage = "Full Name cannot exceed 150 characters.")]
+        [StringLength(150, MinimumLength = 2, ErrorMessage = "Full Name must be between 2 and 150 characters.")]
+        [RegularExpression(@"^.*\S.*$", ErrorMessage = "Full Name cannot be blank.")]
         [Display(Name = "Full Name")]
         public string FullName { get; set; } = string.Empty;
 
         [Required(ErrorMessage = "Email is required.")]
         [EmailAddress(ErrorMessage = "Please enter a valid email address.")]
+        [RegularExpression(@"^[^@\s]+@[^@\s]+\.[^@\s]{2,}$", ErrorMessage = "Please enter a valid email address with a domain (e.g. name@example.com).")]
         [StringLength(150, ErrorMessage = "Email cannot exceed 150 characters.")]
         public string Email { get; set; } = string.Empty;
 
@@ -40,6 +42,7 @@ namespace LuarcaDynamicPortfolio.Mvc.Models.ViewModels.Profile
 
         [Required(ErrorMessage = "New password is required.")]
         [StringLength(100, MinimumLength = 6, ErrorMessage = "New password must be between 6 and 100 characters long.")]
+        [RegularExpression(@"^.*\S.*$", ErrorMessage = "New password cannot contain only spaces.")]
         [DataType(DataType.Password)]
         [Display(Name = "New Password")]
         public string NewPassword { get; set; } = string.Empty;

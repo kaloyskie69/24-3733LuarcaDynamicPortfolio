@@ -385,8 +385,9 @@ code, kbd, samp, pre {
     font-size: 16px !important;
 }
 
-/* Focus Ring */
-button:focus, .btn:focus, input:focus, select:focus, textarea:focus {
+/* Focus Ring: keep crisp ring on keyboard focus & active inputs without sticky mouse-click outlines */
+button:focus-visible, .btn:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible,
+.form-control:focus, .form-select:focus {
     outline: none !important;
     box-shadow: 0 0 0 2px #FAFAFA, 0 0 0 4px #0A0A0A !important;
 }
@@ -511,13 +512,27 @@ textarea.form-control {
     margin-top: 4px;
 }
 
-.text-danger, .field-validation-error {
+.dropdown-menu .text-muted, footer .text-muted {
+    color: #A3A3A3 !important;
+}
+
+.text-danger {
+    color: var(--vb-error) !important;
+}
+
+.field-validation-error,
+span[data-valmsg-for],
+.validation-summary-errors {
     font-family: var(--font-body);
     font-size: 12px;
     font-weight: 600;
     color: var(--vb-error) !important;
     margin-top: 4px;
     display: block;
+}
+
+.validation-summary-valid {
+    display: none;
 }
 
 /* Checkbox */
@@ -594,7 +609,7 @@ textarea.form-control {
     border: 2px solid var(--vb-border-strong);
 }
 
-/* Filter Chip */
+/* Filter / Tag Chip */
 .chip {
     background-color: transparent;
     border: 2px solid var(--vb-border-medium);
@@ -606,11 +621,15 @@ textarea.form-control {
     letter-spacing: 0.04em;
     color: var(--vb-text-secondary);
     display: inline-block;
-    cursor: pointer;
+    cursor: default;
     transition: all 150ms ease;
 }
 
-.chip:hover, .chip.active {
+a.chip, button.chip, .chip.interactive {
+    cursor: pointer;
+}
+
+a.chip:hover, button.chip:hover, .chip.interactive:hover, .chip.active {
     background-color: var(--vb-primary);
     color: var(--vb-tertiary);
     border-color: var(--vb-primary);
@@ -739,6 +758,10 @@ textarea.form-control {
     background-color: var(--vb-primary) !important;
     color: var(--vb-tertiary) !important;
     border-bottom: 2px solid var(--vb-primary);
+}
+
+.accordion-button:not(.collapsed)::after {
+    filter: invert(1) brightness(2);
 }
 
 .accordion-button:focus {

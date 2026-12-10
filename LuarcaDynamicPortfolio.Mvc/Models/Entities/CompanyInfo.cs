@@ -8,7 +8,8 @@ namespace LuarcaDynamicPortfolio.Mvc.Models.Entities
         public int CompanyInfoId { get; set; }
 
         [Required(ErrorMessage = "Company Name is required.")]
-        [StringLength(150, ErrorMessage = "Company Name cannot exceed 150 characters.")]
+        [StringLength(150, MinimumLength = 2, ErrorMessage = "Company Name must be between 2 and 150 characters.")]
+        [RegularExpression(@"^.*\S.*$", ErrorMessage = "Company Name cannot be blank.")]
         public string CompanyName { get; set; } = string.Empty;
 
         [StringLength(250, ErrorMessage = "Tagline cannot exceed 250 characters.")]

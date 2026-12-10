@@ -2,18 +2,22 @@
     ViewData["Title"] = "Access Denied";
 }
 
-<div class="text-center my-5 py-5">
-    <div class="mb-4">
-        <i class="bi bi-shield-x text-danger display-1"></i>
-    </div>
-    <h2 class="fw-bold text-danger">Access Denied</h2>
-    <p class="lead text-muted">You do not have administrative privileges to access this area.</p>
-    <div class="mt-4">
-        <a asp-controller="Home" asp-action="Index" class="btn btn-outline-light me-2">
-            <i class="bi bi-house"></i> Return to Home
-        </a>
-        <a asp-controller="Profile" asp-action="Index" class="btn btn-primary">
-            <i class="bi bi-person"></i> View Your Profile
-        </a>
+<div class="auth-wrapper d-flex justify-content-center align-items-center">
+    <div class="card card-elevated p-4 p-md-5 text-center" style="max-width: 520px; width: 100%;">
+        <div class="mb-3">
+            <span class="overline overline-accent">RESTRICTED AREA</span>
+            <h1 class="headline-title text-danger mb-2">ACCESS DENIED</h1>
+        </div>
+        <p class="body-small text-dark mb-4">
+            You do not have permission to view this page. Only administrators can access this section.
+        </p>
+        <div class="d-flex flex-wrap justify-content-center gap-3 pt-3 border-top border-dark">
+            <a asp-controller="Home" asp-action="Index" class="btn btn-secondary">
+                <i class="bi bi-house"></i> Return Home
+            </a>
+            <a asp-controller="Profile" asp-action="Index" class="btn btn-primary">
+                <i class="bi bi-person"></i> My Profile
+            </a>
+        </div>
     </div>
 </div>

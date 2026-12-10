@@ -26,10 +26,8 @@ namespace LuarcaDynamicPortfolio.Mvc.Controllers
                 ProductsServices = await _contentService.GetProductsServicesAsync(activeOnly: true),
                 Contact = await _contentService.GetContactInfoAsync(),
                 Owner = await _contentService.GetOwnerInfoAsync(),
-                Projects = await _contentService.GetProjectsAsync(),
                 EducationList = await _contentService.GetEducationAsync(),
                 SkillsList = await _contentService.GetSkillsAsync(),
-                HobbiesList = await _contentService.GetHobbiesAsync(),
                 CurrentUserName = User.FindFirst("FullName")?.Value ?? User.Identity?.Name ?? "User"
             };
 

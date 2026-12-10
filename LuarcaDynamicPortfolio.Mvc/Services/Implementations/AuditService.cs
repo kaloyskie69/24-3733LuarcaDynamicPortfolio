@@ -1,5 +1,6 @@
 using System;
 using System.Threading.Tasks;
+using Microsoft.EntityFrameworkCore;
 using LuarcaDynamicPortfolio.Mvc.Data;
 using LuarcaDynamicPortfolio.Mvc.Models.Entities;
 using LuarcaDynamicPortfolio.Mvc.Services.Interfaces;
@@ -42,7 +43,15 @@ namespace LuarcaDynamicPortfolio.Mvc.Services.Implementations
                 };
 
                 _context.AuditLogs.Add(log);
-                await _context.SaveChangesAsync();
+                try
+                {
+                    await _context.SaveChangesAsync();
+                }
+                catch
+                {
+                    // Detach failed entity so it does not poison subsequent SaveChangesAsync calls on this DbContext
+                    _context.Entry(log).State = EntityState.Detached;
+                }
             }
             catch
             {

@@ -13,6 +13,7 @@ namespace LuarcaDynamicPortfolio.Mvc.Services.Interfaces
         Task<List<ProductService>> GetProductsServicesAsync(bool activeOnly = false);
         Task<ProductService?> GetProductServiceByIdAsync(int id);
         Task<bool> UpsertProductServiceAsync(ProductService model, int adminUserId, string? ipAddress);
+        Task<bool> ToggleProductServiceStatusAsync(int id, bool isActive, int adminUserId, string? ipAddress);
         Task<bool> DeleteProductServiceAsync(int id, int adminUserId, string? ipAddress);
 
         Task<ContactInfo> GetContactInfoAsync();

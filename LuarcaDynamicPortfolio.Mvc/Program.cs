@@ -1,7 +1,12 @@
 using System;
+using System.Linq;
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -15,7 +20,13 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddDbContext<PersonalWebsiteDbContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("PersonalWebsiteDB")));
 
-// 2. Application Services
+// 2. Caching, Compression & Application Services
+builder.Services.AddMemoryCache();
+builder.Services.AddResponseCompression(options =>
+{
+    options.EnableForHttps = true;
+});
+
 builder.Services.AddScoped<IPasswordHasherService, Pbkdf2PasswordHasherService>();
 builder.Services.AddScoped<IAuditService, AuditService>();
 builder.Services.AddScoped<IUserService, UserService>();
@@ -32,6 +43,39 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         options.SlidingExpiration = true;
         options.Cookie.HttpOnly = true;
         options.Cookie.Name = ".LuarcaDynamicPortfolio.Auth";
+        options.Events = new CookieAuthenticationEvents
+        {
+            OnValidatePrincipal = async context =>
+            {
+                var idStr = context.Principal?.FindFirstValue(ClaimTypes.NameIdentifier);
+                if (!int.TryParse(idStr, out var userId))
+                {
+                    context.RejectPrincipal();
+                    await context.HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+                    return;
+                }
+
+                var cache = context.HttpContext.RequestServices.GetRequiredService<IMemoryCache>();
+                var cacheKey = $"user_auth_state_{userId}";
+                if (!cache.TryGetValue(cacheKey, out bool isActive))
+                {
+                    var db = context.HttpContext.RequestServices.GetRequiredService<PersonalWebsiteDbContext>();
+                    isActive = await db.Users
+                        .AsNoTracking()
+                        .Where(u => u.UserId == userId)
+                        .Select(u => u.IsActive)
+                        .FirstOrDefaultAsync();
+
+                    cache.Set(cacheKey, isActive, TimeSpan.FromSeconds(15));
+                }
+
+                if (!isActive)
+                {
+                    context.RejectPrincipal();
+                    await context.HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+                }
+            }
+        };
     });
 
 builder.Services.AddAuthorization();
@@ -62,8 +106,15 @@ if (!app.Environment.IsDevelopment())
     app.UseHsts();
 }
 
+app.UseResponseCompression();
 app.UseHttpsRedirection();
-app.UseStaticFiles();
+app.UseStaticFiles(new StaticFileOptions
+{
+    OnPrepareResponse = ctx =>
+    {
+        ctx.Context.Response.Headers.Append("Cache-Control", "public,max-age=604800");
+    }
+});
 
 app.UseRouting();
 
