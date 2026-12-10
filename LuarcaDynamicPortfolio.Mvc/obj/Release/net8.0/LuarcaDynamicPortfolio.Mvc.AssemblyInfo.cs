@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("LuarcaDynamicPortfolio.Mvc")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Release")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+0e749ad56e2ed5d4db7fb0516da0e038562ccbae")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+563fefef10f1e373adbb0f3467dbc5cf1e9b1d7e")]
 [assembly: System.Reflection.AssemblyProductAttribute("LuarcaDynamicPortfolio.Mvc")]
 [assembly: System.Reflection.AssemblyTitleAttribute("LuarcaDynamicPortfolio.Mvc")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
